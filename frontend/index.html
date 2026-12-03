@@ -29,9 +29,10 @@
         <div id="handbook"></div>
       </div>
       <div class="card">
-        <h2>最近事件</h2>
+        <h2>操作审计</h2>
+        <p class="muted">正式场次落库须留班次窗痕迹；班次重叠拒写也入库，便于对账复核。</p>
         <table>
-          <thead><tr><th>时间</th><th>人</th><th>动作</th><th>对象</th></tr></thead>
+          <thead><tr><th>时间</th><th>人</th><th>动作</th><th>对象</th><th>班次窗</th></tr></thead>
           <tbody id="journal"></tbody>
         </table>
       </div>
@@ -50,9 +51,12 @@
         .join("");
 
       const dash = await HP.api("/api/dashboard");
+      const meta2 = await HP.api("/api/meta");
+      const sb = meta2.shift_board || { window_count: 0, openable_count: 0 };
       const cells = [
         ["蜂群", dash.yard.colony_count, "已锁 " + dash.yard.locked_count],
         ["摇蜜场次", dash.sessions.total, "进行中 " + dash.sessions.open_sessions],
+        ["班次窗", sb.window_count, "可开 " + sb.openable_count],
         ["封存桶批", dash.drums.sealed_fills, "余蜜 " + dash.drums.residual_kg_total + " kg"],
         ["正式定级", dash.grades.formal_count, "影子 " + dash.grades.shadow_count],
       ];
@@ -65,10 +69,14 @@
 
       const journal = await HP.api("/api/journal?limit=20");
       document.getElementById("journal").innerHTML = journal
-        .map(
-          (j) =>
-            `<tr><td>${HP.escapeHtml((j.created_at || "").slice(0, 19))}</td><td>${HP.escapeHtml(j.actor)}</td><td>${HP.escapeHtml(j.verb)}</td><td>${HP.escapeHtml(j.subject)}</td></tr>`
-        )
+        .map((j) => {
+          let shift = "—";
+          try {
+            const p = JSON.parse(j.payload || "{}");
+            if (p.shift_code) shift = p.shift_code;
+          } catch (_) {}
+          return `<tr><td>${HP.escapeHtml((j.created_at || "").slice(0, 19))}</td><td>${HP.escapeHtml(j.actor)}</td><td>${HP.escapeHtml(j.verb)}</td><td>${HP.escapeHtml(j.subject)}</td><td>${HP.escapeHtml(shift)}</td></tr>`;
+        })
         .join("");
     }
 

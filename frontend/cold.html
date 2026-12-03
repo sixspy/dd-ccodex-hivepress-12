@@ -38,8 +38,9 @@
 
     <div class="card">
       <h2>冷位记录</h2>
+      <p class="muted">桶批可回溯到场次班次窗；班次重叠禁开正式场次的账实须一路传到冷库。</p>
       <table>
-        <thead><tr><th>桶</th><th>冷位</th><th>桶批</th><th>时间</th></tr></thead>
+        <thead><tr><th>桶</th><th>冷位</th><th>桶批</th><th>班次窗</th><th>时间</th></tr></thead>
         <tbody id="placements"></tbody>
       </table>
     </div>
@@ -79,10 +80,10 @@
         (t) => `${t.ticket_code} · ${t.grade} · ${t.drum_code}`
       );
       document.getElementById("placements").innerHTML = placements
-        .map(
-          (p) =>
-            `<tr><td>${HP.escapeHtml(p.drum_code)}</td><td>${HP.escapeHtml(p.slot_code)}</td><td>${p.fill_id || "-"}</td><td>${HP.escapeHtml((p.placed_at || "").slice(0, 19))}</td></tr>`
-        )
+        .map((p) => {
+          const f = fills.find((x) => x.id === p.fill_id);
+          return `<tr><td>${HP.escapeHtml(p.drum_code)}</td><td>${HP.escapeHtml(p.slot_code)}</td><td>${p.fill_id || "-"}</td><td>${HP.escapeHtml(f ? f.shift_code || "-" : "-")}</td><td>${HP.escapeHtml((p.placed_at || "").slice(0, 19))}</td></tr>`;
+        })
         .join("");
       document.getElementById("cuts").innerHTML = cuts
         .map(

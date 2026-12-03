@@ -41,7 +41,7 @@ def list_fills(conn, drum_id: int | None = None) -> list[dict]:
         return store.fetchall(
             conn,
             """
-            SELECT f.*, d.drum_code, s.session_code
+            SELECT f.*, d.drum_code, s.session_code, s.shift_code
             FROM drum_fills f
             JOIN drum_units d ON d.id=f.drum_id
             JOIN extract_sessions s ON s.id=f.session_id
@@ -51,7 +51,7 @@ def list_fills(conn, drum_id: int | None = None) -> list[dict]:
     return store.fetchall(
         conn,
         """
-        SELECT f.*, d.drum_code, s.session_code
+        SELECT f.*, d.drum_code, s.session_code, s.shift_code
         FROM drum_fills f
         JOIN drum_units d ON d.id=f.drum_id
         JOIN extract_sessions s ON s.id=f.session_id
@@ -66,7 +66,7 @@ def get_fill(conn, fill_id: int) -> dict | None:
     return store.fetchone(
         conn,
         """
-        SELECT f.*, d.drum_code, d.capacity_kg, d.residual_kg, s.session_code, s.closed AS session_closed
+        SELECT f.*, d.drum_code, d.capacity_kg, d.residual_kg, s.session_code, s.shift_code, s.closed AS session_closed
         FROM drum_fills f
         JOIN drum_units d ON d.id=f.drum_id
         JOIN extract_sessions s ON s.id=f.session_id

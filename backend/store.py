@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS extract_sessions (
   closed_at TEXT DEFAULT '',
   operator TEXT DEFAULT '',
   note TEXT DEFAULT '',
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  shift_code TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS session_super_links (
@@ -75,6 +76,22 @@ CREATE TABLE IF NOT EXISTS session_super_links (
   frames_taken INTEGER NOT NULL DEFAULT 0,
   UNIQUE(session_id, super_id)
 );
+
+CREATE TABLE IF NOT EXISTS shift_windows (
+  id INTEGER PRIMARY KEY,
+  shift_code TEXT NOT NULL UNIQUE,
+  colony_id INTEGER NOT NULL REFERENCES colonies(id),
+  session_code TEXT NOT NULL,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT '已排班',
+  note TEXT DEFAULT '',
+  operator TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_shift_windows_colony
+  ON shift_windows(colony_id, starts_at, ends_at);
 
 CREATE TABLE IF NOT EXISTS drum_units (
   id INTEGER PRIMARY KEY,
@@ -219,6 +236,12 @@ def write_journal(
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(DDL)
+    # 旧库迁移：补 shift_code 列（SQLite 无 ADD COLUMN IF NOT EXISTS）
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(extract_sessions)")}
+    if "shift_code" not in cols:
+        conn.execute(
+            "ALTER TABLE extract_sessions ADD COLUMN shift_code TEXT DEFAULT ''"
+        )
     conn.commit()
 
 
@@ -281,8 +304,8 @@ def load_seed(conn: sqlite3.Connection) -> None:
     )
     for sess in data.get("sessions", []):
         conn.execute(
-            """INSERT INTO extract_sessions(session_code, colony_id, status, closed, closed_at, operator, note, created_at)
-               VALUES (?,?,?,?,?,?,?,?)""",
+            """INSERT INTO extract_sessions(session_code, colony_id, status, closed, closed_at, operator, note, created_at, shift_code)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
             (
                 sess["session_code"],
                 sess["colony_id"],
@@ -292,6 +315,7 @@ def load_seed(conn: sqlite3.Connection) -> None:
                 sess.get("operator", ""),
                 sess.get("note", ""),
                 sess["created_at"],
+                sess.get("shift_code", ""),
             ),
         )
     conn.commit()

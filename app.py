@@ -20,6 +20,7 @@ from backend import (
     nectar_rules,
     optics_stub,
     policy,
+    shift_flow,
     store,
 )
 
@@ -106,6 +107,7 @@ def api_meta():
             for b in nectar_rules.FLORAL_BANDS
         ],
         "yard_zones": list(nectar_rules.YARD_ZONES),
+        "shift_board": shift_flow.shift_board(db()),
     }
 
 
@@ -244,12 +246,50 @@ class SessionBody(BaseModel):
     colony_id: int
     super_ids: list[int] = Field(default_factory=list)
     note: str = ""
+    shift_code: str | None = None
 
 
 @app.get("/api/sessions")
 def api_sessions(authorization: str | None = Header(default=None)):
     actor_from(authorization)
     return extract_flow.list_sessions(db())
+
+
+# ---------- shifts (班次窗) ----------
+class ShiftBody(BaseModel):
+    shift_code: str
+    colony_id: int
+    session_code: str
+    starts_at: str
+    ends_at: str
+    note: str = ""
+
+
+@app.get("/api/shifts")
+def api_shifts(
+    authorization: str | None = Header(default=None),
+    colony_id: int | None = None,
+):
+    actor_from(authorization)
+    return shift_flow.list_windows(db(), colony_id)
+
+
+@app.post("/api/shifts")
+def api_create_shift(body: ShiftBody, authorization: str | None = Header(default=None)):
+    user = actor_from(authorization, write=True)
+    try:
+        return shift_flow.create_window(
+            db(),
+            shift_code=body.shift_code,
+            colony_id=body.colony_id,
+            session_code=body.session_code,
+            starts_at=body.starts_at,
+            ends_at=body.ends_at,
+            note=body.note,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
 
 
 @app.get("/api/sessions/{session_id}")
@@ -274,6 +314,7 @@ def api_open_session(body: SessionBody, authorization: str | None = Header(defau
             super_ids=body.super_ids,
             note=body.note,
             actor=user["login_name"],
+            shift_code=body.shift_code,
         )
     except Exception as e:
         raise map_err(e) from e
